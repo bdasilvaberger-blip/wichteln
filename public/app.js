@@ -1157,10 +1157,12 @@ function revealFrame(now){
   /* Box: erst wenn alles schwarz ist; beim Zurückgehen verschwindet sie mit dem Wipe */
   /* Box kleiner; Name und Box zusammen in der Bildschirmmitte */
   /* Explosion: Box unten, Deckel fliegt ganz nach oben, der Name erscheint dazwischen */
-  const S0 = Math.min(W2 * (W2 < 600 ? .4 : .2), H2 * .2), th = R.txt.offsetHeight, cx = W2 / 2;
-  const base = H2 - Math.max(96, H2 * .13), bd0 = S0 * .62, bh0 = S0 * .78, lh0 = bh0 * .17;
-  const lidY0 = base - bd0 / 2 * C - (bh0 - lh0 / 2) * HZ, lidY1 = Math.max(20, H2 * .05) + S0 * .42;
-  const boxTop = base - bd0 * C - (bh0 - lh0) * HZ, lidBot = lidY1 + S0 * .3, top0 = (lidBot + boxTop) / 2 - th / 2;
+  const S0 = Math.min(W2 * (W2 < 600 ? .3 : .2), H2 * .18), th = R.txt.offsetHeight, cx = W2 / 2;
+  const bd0 = S0 * .62, bh0 = S0 * .78, lh0 = bh0 * .17, lidH = S0 * .614, boxH = S0 * .935;
+  /* Deckel, Name, Box mit gleichen Abständen zwischen oberem Rand und dem Back Knopf */
+  const areaT = Math.max(24, H2 * .05), areaB = H2 - Math.max(110, H2 * .14), gap = Math.max(14, (areaB - areaT - lidH - th - boxH) / 4);
+  const lidY1 = areaT + gap + lidH / 2, top0 = areaT + gap + lidH + gap, boxTop = top0 + th + gap, base = boxTop + boxH;
+  const lidY0 = base - bd0 / 2 * C - (bh0 - lh0 / 2) * HZ;
   const pop = R.out >= 0 ? 1 : ez(cl((t - WIPE - .05) / .35));
   if (pop > 0 && (R.out < 0 || win > .5)) {
     const shake = t < 1.3 ? 0 : t < 1.75 ? Math.sin((t - 1.3) * 48) * .07 * Math.sin((t - 1.3) / .45 * Math.PI) : t < 2.05 ? 0 : t < 2.6 ? Math.sin((t - 2.05) * 55) * .09 * Math.sin((t - 2.05) / .55 * Math.PI) : 0;
