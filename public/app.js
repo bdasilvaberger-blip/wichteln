@@ -1156,16 +1156,16 @@ function revealFrame(now){
   if (full) c.fillRect(0, 0, W2, H2); else for (const [i, j, th] of R.cells) if (win > th) c.fillRect(i * R.cell, j * R.cell, R.cell + .5, R.cell + .5);
   /* Box: erst wenn alles schwarz ist; beim Zurückgehen verschwindet sie mit dem Wipe */
   /* Box kleiner; Name und Box zusammen in der Bildschirmmitte */
-  const S0 = Math.min(W2 * (W2 < 600 ? .3 : .22), H2 * .24), th = R.txt.offsetHeight, gap = S0 * .55, boxH = S0 * 1.02;
+  const S0 = Math.min(W2 * (W2 < 600 ? .34 : .2), H2 * .22), th = R.txt.offsetHeight, gap = S0 * .35, boxH = S0 * 1.3;
   const top0 = Math.max(16, (H2 - (th + gap + boxH)) / 2), base = top0 + th + gap + boxH;
   /* die Seitenfläche ragt nach rechts, der offene Deckel liegt links: beides ausgleichen */
-  const openK = ez(cl((t - 2.65) / .55)), cx = W2 / 2 - S0 * .13 + openK * S0 * .34;
+  const openK = ez(cl((t - 2.65) / .55)), cx = W2 / 2 + openK * S0 * .45;
   const pop = R.out >= 0 ? 1 : ez(cl((t - WIPE - .05) / .35));
   if (pop > 0 && (R.out < 0 || win > .5)) {
     const shake = t < 1.3 ? 0 : t < 1.75 ? Math.sin((t - 1.3) * 48) * .07 * Math.sin((t - 1.3) / .45 * Math.PI) : t < 2.05 ? 0 : t < 2.6 ? Math.sin((t - 2.05) * 55) * .09 * Math.sin((t - 2.05) / .55 * Math.PI) : 0;
     const open = ez(cl((t - 2.65) / .55));
     if (t >= 2.65 && !R.burst) { R.burst = true; for (let k = 0; k < 110; k++) { const a = -Math.PI / 2 + (Math.random() - .5) * 1.9, v = S0 * (1.4 + Math.random() * 2.2);
-      R.conf.push({ x: cx + (Math.random() - .5) * S0 * .5, y: base - S0 * .62, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: Math.random() * 6, vr: (Math.random() - .5) * 14, w: 5 + Math.random() * 6, h: 3 + Math.random() * 4, col: Math.random() < .6 ? '#ff4fa8' : '#fff' }); } }
+      R.conf.push({ x: cx + (Math.random() - .5) * S0 * .6, y: base - S0 * .55, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: Math.random() * 6, vr: (Math.random() - .5) * 14, w: 5 + Math.random() * 6, h: 3 + Math.random() * 4, col: Math.random() < .6 ? '#ff4fa8' : '#fff' }); } }
     c.save(); c.translate(cx, base); c.rotate(shake); c.scale(pop, pop); drawRevealBox(c, S0, open); c.restore();
   }
   /* Konfetti */
@@ -1181,29 +1181,41 @@ function revealFrame(now){
   if (R.out >= .6) { R.el.remove(); REV = null; BOX.open = false; const B = letters.box; if (B && B.grp) setBoxOpen(B, 0); setView('lobby'); return; }
   requestAnimationFrame(revealFrame);
 }
-/* die Box flach gezeichnet, im Stil der Buchstaben: weiss mit schwarzer Kontur, pinke Masche */
+/* dieselbe Box wie auf dem Platz: gleiche Masse, gleiche Kamera (von vorne oben), Ursprung an der vorderen Unterkante */
 function drawRevealBox(c, s, open){
-  const w = s, h = s * .62, dx = s * .26, dy = -s * .17, lh = s * .17, ov = s * .05, x0 = -w / 2, x1 = w / 2, yT = -h, lw = Math.max(2, s * .012);
-  c.lineJoin = 'round'; c.lineWidth = lw; c.strokeStyle = '#000';
-  const poly = (pts, fill) => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fillStyle = fill; c.fill(); c.stroke(); };
-  /* Kiste: Seite, Front, innen (sichtbar wenn offen) */
-  poly([[x1, yT], [x1 + dx, yT + dy], [x1 + dx, dy], [x1, 0]], '#fff');
-  poly([[x0, yT], [x1, yT], [x1, 0], [x0, 0]], '#fff');
-  if (open > 0) poly([[x0, yT], [x1, yT], [x1 + dx, yT + dy], [x0 + dx, yT + dy]], '#ffd3ea');
-  /* Deckel: fliegt hoch, kippt nach hinten links und fällt neben die Kiste */
-  const lift = Math.sin(open * Math.PI) * s * .55 + open * s * .1, sideX = -open * s * .75, rot = -open * .55;
-  c.save(); c.translate(x0 - ov + sideX * 1, yT + (open > 0 ? -lift + open * (h + lh) * .55 : 0)); c.rotate(rot);
-  const L0 = 0, L1 = w + ov * 2;
-  poly([[L1, -lh], [L1 + dx, -lh + dy], [L1 + dx, dy], [L1, 0]], '#fff');
-  poly([[L0, -lh], [L1, -lh], [L1, 0], [L0, 0]], '#fff');
-  poly([[L0, -lh], [L1, -lh], [L1 + dx, -lh + dy], [L0 + dx, -lh + dy]], '#fff');
-  /* Masche oben auf dem Deckel */
-  const bx = (L0 + L1 + dx) / 2, by = -lh + dy / 2;
-  c.fillStyle = '#ff4fa8';
-  for (const sd of [-1, 1]) { c.beginPath(); c.ellipse(bx + sd * s * .13, by - s * .1, s * .14, s * .085, sd * -.5, 0, 7); c.fill(); c.stroke();
-    c.beginPath(); c.ellipse(bx + sd * s * .13, by - s * .1, s * .06, s * .03, sd * -.5, 0, 7); c.fillStyle = '#fff'; c.fill(); c.stroke(); c.fillStyle = '#ff4fa8';
-    poly([[bx + sd * s * .02, by], [bx + sd * s * .1, by + s * .1], [bx + sd * s * .16, by + s * .07], [bx + sd * s * .05, by - s * .01]], '#ff4fa8'); }
-  c.beginPath(); c.ellipse(bx, by - s * .05, s * .045, s * .04, 0, 0, 7); c.fillStyle = '#ff4fa8'; c.fill(); c.stroke();
+  const bw = s, bd = bw * .62, bh = bw * .78, lh = bh * .17, ov = bw * .075, bodyH = bh - lh * .6, lw = Math.max(1.6, s * .013);
+  const Y = (dep, up) => (dep - bd / 2) * C - up * HZ;
+  c.lineJoin = 'round'; c.lineCap = 'round'; c.lineWidth = lw; c.strokeStyle = '#000';
+  const rect = (x0, y0, x1, y1, fill) => { c.fillStyle = fill; c.fillRect(x0, y0, x1 - x0, y1 - y0); c.strokeRect(x0, y0, x1 - x0, y1 - y0); };
+  /* Kiste vorne, oben (nur offen sichtbar) */
+  if (open > 0) { rect(-bw / 2, Y(-bd / 2, bodyH), bw / 2, Y(bd / 2, bodyH), '#fff');
+    const wt = bw * .06; c.strokeRect(-bw / 2 + wt, Y(-bd / 2 + wt, bodyH), bw - wt * 2, Y(bd / 2 - wt, bodyH) - Y(-bd / 2 + wt, bodyH)); }
+  rect(-bw / 2, Y(bd / 2, bodyH), bw / 2, Y(bd / 2, 0), '#fff');
+  c.fillStyle = '#000'; c.font = `500 ${Math.round(bw * .176)}px Jost, Futura, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Draw!', 0, Y(bd / 2, bodyH * .44));
+  /* Deckel mit Masche: fliegt hoch, kippt und landet links neben der Kiste */
+  const lift = Math.sin(open * Math.PI) * bw * .55, sideX = -open * bw * .95;
+  c.save(); c.translate(sideX, -lift + open * (bh - lh) * HZ * .9); c.rotate(-open * .35);
+  const L = bw / 2 + ov, zf = bd / 2 + ov, lt = bh;
+  rect(-L, Y(-zf, lt), L, Y(zf, lt), '#fff');
+  rect(-L, Y(zf, lt), L, Y(zf, lt - lh), '#fff');
+  c.lineWidth = lw * 1.6; c.beginPath(); c.moveTo(-L, Y(zf, lt - lh)); c.lineTo(L, Y(zf, lt - lh)); c.stroke(); c.lineWidth = lw;
+  const R = bw * .17, pink = '#ff4fa8';
+  const quad = (pts) => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fillStyle = pink; c.fill(); c.stroke(); };
+  for (const sd of [1, -1]) {
+    /* Band über den Deckel nach vorne, dann vorne herunter */
+    const ax = sd * R * .25, bx = sd * R * 1.15, hw = R * .21;
+    quad([[ax - hw, Y(0, lt)], [ax + hw, Y(0, lt)], [bx + hw, Y(zf, lt)], [bx - hw, Y(zf, lt)]]);
+    c.save(); c.translate(bx, Y(zf, lt)); c.rotate(sd * .12); quad([[-hw, 0], [hw, 0], [hw, lh * 1.25 * HZ], [-hw, lh * 1.25 * HZ]]); c.restore();
+  }
+  for (const sd of [1, -1]) {
+    /* Schlaufen: pinke Ringe mit Kontur */
+    const x = sd * R * 1.02, y = Y(-R * .15, lt + R * .62), rx = R, ry = R * .74, tube = R * .26;
+    c.save(); c.translate(x, y); c.rotate(sd * .38);
+    c.beginPath(); c.ellipse(0, 0, rx + tube, ry + tube, 0, 0, 7); c.ellipse(0, 0, Math.max(1, rx - tube), Math.max(1, ry - tube), 0, 0, 7, true); c.fillStyle = pink; c.fill('evenodd'); c.stroke();
+    c.beginPath(); c.ellipse(0, 0, Math.max(1, rx - tube), Math.max(1, ry - tube), 0, 0, 7); c.stroke();
+    c.restore();
+  }
+  c.save(); c.translate(0, Y(0, lt + R * .5)); c.rotate(.08); c.fillStyle = pink; c.fillRect(-R * .31, -R * .3, R * .62, R * .6); c.strokeRect(-R * .31, -R * .3, R * .62, R * .6); c.restore();
   c.restore();
 }
 function boxNote(h, t){ $('boxNoteT').textContent = h; $('boxNoteD').textContent = t; if (!$('boxNote').open) { faqAt = performance.now(); $('boxNote').showModal(); } }
@@ -2074,7 +2086,7 @@ function setView(v, quiet){
   $('scroll').hidden = v !== 'pick' || !open;
   $('info').hidden = v !== 'pick' && v !== 'lobby';
   $('drawBtn').hidden = v !== 'lobby' || open;
-  $('acts').hidden = v !== 'lobby' || !open;
+  $('acts').hidden = v !== 'lobby';
   if (v === 'pick') say(!open ? 'Registration is closed. Already in? Tap your figure.' : sel == null ? 'Choose your avatar. Tap a black figure.' + cd : DOTS + "Nice pick. Let's give it your name");
   if (v === 'name') { $('nameForm').hidden = false; $('pinBox').hidden = true; $('nameStage').classList.remove('pin'); say('Enter your real name.'); clearTimeout(noticeT); noticeT = setTimeout(() => { if (view === 'name' && !$('nameForm').hidden && !$('notice').open) $('notice').showModal(); }, RM ? 0 : 750); }
   if (v === 'code') { say('Enter your code.'); setTimeout(() => $('codeIn').focus(), RM ? 0 : 700); }
@@ -2082,7 +2094,7 @@ function setView(v, quiet){
     const mine = S.draws[S.me];
     $('drawBtn').textContent = mine != null ? 'See my draw' : 'Draw';
     if (open) say("You're in. The draw opens on December 1st at 12:00. You can play with your avatar in the meantime.");
-    else say(mine != null ? "You've opened your box. Tap it to see again." : 'Registration is closed. Tap the box to see who you are gifting.');
+    else say(mine != null ? "You've opened your box. Tap it to see again, or play with your avatar." : 'Registration is closed. Tap the box to see who you are gifting.');
   }
   if (v === 'result') say('Psst. Keep it to yourself.');
   tickCd();
@@ -2216,7 +2228,7 @@ $('nameForm').addEventListener('submit', e => {
 $('stageBack').addEventListener('click', back);
 /* Aktionstasten: schwarz solange die Figur spielt, der Balken läuft dabei leer */
 const ACTS = [...document.querySelectorAll('#acts button')];
-for (const b of ACTS) b.addEventListener('click', () => { if (view === 'lobby' && isOpen()) { const at = Math.round(srvNow() + LEAD * 1000); if (startTrick(b.dataset.k, fig(S.me), at)) rtSend({ t: 'trick', k: b.dataset.k, at }); } });
+for (const b of ACTS) b.addEventListener('click', () => { if (view === 'lobby' && !REV) { const at = Math.round(srvNow() + LEAD * 1000); if (startTrick(b.dataset.k, fig(S.me), at)) rtSend({ t: 'trick', k: b.dataset.k, at }); } });
 function showActs(){
   const F = S.me != null ? fig(S.me) : null, T = F && F.trick;
   for (const b of ACTS) { const on = !!T && T.kind === b.dataset.k, p = on ? T.p : 0;
