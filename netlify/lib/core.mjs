@@ -5,6 +5,7 @@ import { randomBytes, randomInt, createHash, scryptSync, timingSafeEqual } from 
 
 export const MAX = 24;
 export const DEADLINE = Date.parse('2026-12-01T12:00:00+01:00');
+const DL = DEADLINE;
 /* Verwaltung: nur der Hash des Schlüssels steht im Code, der Schlüssel selbst nirgends */
 const ADMIN_HASH = 'f9bcb3c083ccfa56718f83d3786af8d224aaa1ff284859596faa11459b4e3dc1';
 const NAME_MAX = 24, PIN_TRIES = 5, PIN_WINDOW = 60 * 60 * 1000, ADMIN_TRIES = 10;
@@ -50,8 +51,8 @@ async function claims(store){
 }
 
 /* Kette: einmal nach Anmeldeschluss gebildet und nie mehr verändert */
-async function chain(store, now){
-  if (now < DEADLINE) return null;
+async function chain(store, now, D = DEADLINE){
+  if (now < D) return null;
   const have = await store.get('chain', { type: 'json' });
   if (have) return have;
   const ids = Object.keys(await claims(store)).map(Number);
@@ -82,15 +83,17 @@ async function auth(store, body){
   return { fig, rec };
 }
 
-export function makeHandler({ getStore, env = () => undefined, now = () => Date.now(), rtChannel = () => 'wichteln26-test' }){
+export function makeHandler({ getStore, env = () => undefined, now = () => Date.now(), rtChannel = () => 'wichteln26-test', testMode = () => false }){
   return async (req) => {
     const url = new URL(req.url);
     const route = url.pathname.replace(/^.*\/api\//, '');
     const store = getStore(url.hostname);
-    const t = now();
+    const t = now(), test = testMode(url.hostname);
     try {
+      /* nur in der Vorschau: eigener Anmeldeschluss zum Testen */
+      const td = test ? await store.get('test/deadline', { type: 'json' }) : null, DEADLINE = td && Number.isFinite(td.at) ? td.at : DL;
       if (req.method === 'GET' && route === 'state') {
-        const c = await claims(store), ch = await chain(store, t);
+        const c = await claims(store), ch = await chain(store, t, DEADLINE);
         const names = {}; for (const k in c) names[k] = c[k].name;
         return json({ open: t < DEADLINE, deadline: DEADLINE, now: t, max: MAX, claims: names, drawn: !!ch });
       }
@@ -118,7 +121,7 @@ export function makeHandler({ getStore, env = () => undefined, now = () => Date.
         const a = await auth(store, body);
         if (!a) return fail('Unknown.', 401);
         const out = { fig: a.fig, name: a.rec.name, open: t < DEADLINE };
-        if (t >= DEADLINE) { const ch = await chain(store, t); const to = ch ? ch.map[a.fig] : undefined;
+        if (t >= DEADLINE) { const ch = await chain(store, t, DEADLINE); const to = ch ? ch.map[a.fig] : undefined;
           if (to !== undefined) { const r = await store.get('fig/' + to, { type: 'json' }); out.target = to; out.targetName = r ? r.name : ''; } }
         return json(out);
       }
@@ -152,6 +155,24 @@ export function makeHandler({ getStore, env = () => undefined, now = () => Date.
         if (!r.ok) { console.error('ably token', r.status, (await r.text()).slice(0, 300)); return fail('Not available.', 503); }
         const d = await r.json();
         return json({ token: d.token, expires: d.expires, channel: ch, clientId });
+      }
+
+      /* Testknöpfe, nur in der Vorschau mit dem Testspeicher */
+      if (route === 'test') {
+        if (!test) return fail('Not found.', 404);
+        const clearDraw = () => store.delete('chain');
+        if (body.action === 'close') { const sec = Math.max(0, Math.min(3600, Number(body.in) || 0)); await store.setJSON('test/deadline', { at: t + sec * 1000 }); await clearDraw(); return json({ ok: true, deadline: t + sec * 1000 }); }
+        if (body.action === 'open') { await store.setJSON('test/deadline', { at: t + 24 * 3600e3 }); await clearDraw(); return json({ ok: true }); }
+        if (body.action === 'redraw') { await clearDraw(); return json({ ok: true }); }
+        if (body.action === 'seed') {
+          const c = await claims(store), names = ['Ana', 'Ben', 'Caro', 'Dani', 'Eli', 'Fabio', 'Gina', 'Hugo', 'Ines', 'Jonas', 'Kim', 'Lara'];
+          const want = Math.max(1, Math.min(12, Number(body.n) || 6)); let added = 0;
+          for (let fig = 0; fig < MAX && added < want; fig++) { if (c[fig]) continue; const nm = names.find(n => !Object.values(c).some(v => v.name === n)); if (!nm) break;
+            const salt = randomBytes(16).toString('hex'); await store.setJSON('fig/' + fig, { name: nm, tokens: [sha(randomBytes(32).toString('base64url'))], pinHash: pinHash('0000', salt), salt, at: t }); await store.setJSON(nameKey(nm), { fig, at: t }); c[fig] = { name: nm }; added++; }
+          return json({ ok: true, added });
+        }
+        if (body.action === 'reset') { const { blobs } = await store.list(); await Promise.all(blobs.map(b => store.delete(b.key))); return json({ ok: true }); }
+        return fail('Unknown action.', 400);
       }
 
       if (route.startsWith('admin/')) {

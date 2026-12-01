@@ -8,6 +8,7 @@ const handler = makeHandler({
   getStore: host => getStore({ name: live(host) ? 'wichteln26' : 'wichteln26-test', consistency: 'strong' }),
   env: k => Netlify.env.get(k),
   rtChannel: host => live(host) ? 'wichteln26' : 'wichteln26-test',
+  testMode: host => !live(host),
 });
 
 export default handler;
