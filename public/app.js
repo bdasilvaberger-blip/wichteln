@@ -1105,16 +1105,102 @@ function tapBox(){
   const B = letters.box; if (!B) return;
   if (isOpen()) { BOX.shake = .55; boxNote('Not quite there yet.', 'You can open this box when the countdown is done.'); return; }
   if (S.me == null || !ID) { BOX.shake = .55; boxNote('This box is for everyone who signed up.', 'Already in? Tap your figure to find yourself again.'); return; }
-  if (S.draws[S.me] != null) { showResult(); return; }
-  if (busy || BOX.anim) return;
+  if (S.draws[S.me] != null) { reveal(S.draws[S.me]); return; }
+  if (busy || BOX.anim || REV) return;
   busy = true;
   api('me', ID).then(m => {
     if (m.target == null) { busy = false; say('The draw is not ready yet. Try again in a moment.', true); return; }
     if (m.targetName) S.claims[m.target] = m.targetName;
     if (!fig(m.target)) syncFigs();
-    if (RM) { S.draws[S.me] = m.target; BOX.open = true; setBoxOpen(B, 1); busy = false; showResult(); return; }
-    BOX.anim = { t: 0, target: m.target };
+    S.draws[S.me] = m.target; busy = false; reveal(m.target);
   }).catch(err => { busy = false; say(err.message || NET, true); });
+}
+/* ---------- Auslosung: Pixel Wipe auf Schwarz, die Box wackelt, Deckel auf mit Konfetti, der Name erscheint ----------
+   Zurück: Wipe wieder weg, die Box steht geschlossen an ihrem Platz. */
+let REV = null;
+function reveal(target){
+  if (REV) return;
+  const name = S.claims[target] || '';
+  const el = document.createElement('div');
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Your draw');
+  el.style.cssText = 'position:fixed;inset:0;z-index:50;touch-action:none';
+  const cv = document.createElement('canvas'); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+  const txt = document.createElement('div');
+  txt.style.cssText = 'position:absolute;left:0;right:0;text-align:center;color:#fff;font-family:Jost,Futura,sans-serif;opacity:0;transition:opacity .5s;pointer-events:none;padding:0 20px';
+  const small = document.createElement('div'); small.textContent = 'Your gift goes to'; small.style.cssText = 'font-weight:400;font-size:clamp(17px,2.4vw,24px);margin-bottom:6px';
+  const big = document.createElement('div'); big.textContent = name; big.style.cssText = 'font-weight:500;font-size:clamp(40px,8vw,84px);line-height:1.05;color:#ff4fa8;overflow-wrap:anywhere';
+  const hush = document.createElement('div'); hush.textContent = 'Psst. Keep it to yourself.'; hush.style.cssText = 'font-size:15px;margin-top:12px;opacity:.75';
+  txt.append(small, big, hush);
+  const back = document.createElement('button'); back.type = 'button'; back.textContent = 'Back';
+  back.style.cssText = 'position:absolute;left:50%;bottom:max(28px,env(safe-area-inset-bottom));transform:translateX(-50%);font:500 17px Jost,Futura,sans-serif;background:#fff;color:#000;border:0;border-radius:999px;padding:10px 28px;cursor:pointer;opacity:0;transition:opacity .4s;pointer-events:none';
+  el.append(cv, txt, back); document.body.appendChild(el);
+  const b0 = boxScreen(), ox = b0 ? (b0.x0 + b0.x1) / 2 : innerWidth / 2, oy = b0 ? (b0.y0 + b0.y1) / 2 : innerHeight / 2;
+  const R = REV = { t: RM ? 3.3 : 0, out: -1, el, cv, txt, back, conf: [], cells: null, ox, oy, last: performance.now() };
+  /* Raster für den Wipe: von der Box aus, mit etwas Zufall */
+  const cell = Math.max(14, Math.round(Math.min(innerWidth, innerHeight) / 22)), nx = Math.ceil(innerWidth / cell), ny = Math.ceil(innerHeight / cell), far = Math.hypot(innerWidth, innerHeight);
+  R.cell = cell; R.cells = []; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) R.cells.push([i, j, Math.min(.98, Math.hypot(i * cell + cell / 2 - ox, j * cell + cell / 2 - oy) / far * .75 + Math.random() * .25)]);
+  back.addEventListener('click', () => { if (R.out < 0) { R.out = 0; back.style.opacity = 0; back.style.pointerEvents = 'none'; txt.style.opacity = 0; } });
+  el.addEventListener('keydown', e => { if (e.key === 'Escape') back.click(); });
+  requestAnimationFrame(revealFrame);
+}
+function revealFrame(now){
+  const R = REV; if (!R) return;
+  const dt = Math.min(.05, (now - R.last) / 1000); R.last = now; R.t += dt; if (R.out >= 0) R.out += dt;
+  const W2 = innerWidth, H2 = innerHeight, d = Math.min(2, Math.round(devicePixelRatio || 1)) || 1, cv = R.cv;
+  if (cv.width !== Math.round(W2 * d) || cv.height !== Math.round(H2 * d)) { cv.width = Math.round(W2 * d); cv.height = Math.round(H2 * d); }
+  const c = cv.getContext('2d'); c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, W2, H2);
+  const WIPE = .75, t = R.t;
+  /* Wipe: rein über die Szene, beim Zurückgehen wieder raus (gleiche Reihenfolge rückwärts) */
+  const win = R.out >= 0 ? 1 - cl(R.out / .6) : cl(t / WIPE), full = win >= 1;
+  c.fillStyle = '#000';
+  if (full) c.fillRect(0, 0, W2, H2); else for (const [i, j, th] of R.cells) if (win > th) c.fillRect(i * R.cell, j * R.cell, R.cell + .5, R.cell + .5);
+  /* Box: erst wenn alles schwarz ist; beim Zurückgehen verschwindet sie mit dem Wipe */
+  const S0 = Math.min(W2, H2 * .9) * (W2 < 600 ? .5 : .32), cx = W2 / 2, base = H2 * .72;
+  const pop = R.out >= 0 ? 1 : ez(cl((t - WIPE - .05) / .35));
+  if (pop > 0 && (R.out < 0 || win > .5)) {
+    const shake = t < 1.3 ? 0 : t < 1.75 ? Math.sin((t - 1.3) * 48) * .07 * Math.sin((t - 1.3) / .45 * Math.PI) : t < 2.05 ? 0 : t < 2.6 ? Math.sin((t - 2.05) * 55) * .09 * Math.sin((t - 2.05) / .55 * Math.PI) : 0;
+    const open = ez(cl((t - 2.65) / .55));
+    if (t >= 2.65 && !R.burst) { R.burst = true; for (let k = 0; k < 110; k++) { const a = -Math.PI / 2 + (Math.random() - .5) * 1.9, v = S0 * (1.4 + Math.random() * 2.2);
+      R.conf.push({ x: cx + (Math.random() - .5) * S0 * .5, y: base - S0 * .62, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: Math.random() * 6, vr: (Math.random() - .5) * 14, w: 5 + Math.random() * 6, h: 3 + Math.random() * 4, col: Math.random() < .6 ? '#ff4fa8' : '#fff' }); } }
+    c.save(); c.translate(cx, base); c.rotate(shake); c.scale(pop, pop); drawRevealBox(c, S0, open); c.restore();
+  }
+  /* Konfetti */
+  for (const p of R.conf) { p.vy += S0 * 3.2 * dt; p.vx *= 1 - dt * .8; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt;
+    if (R.out >= 0 && win < .5) continue; c.save(); c.translate(p.x, p.y); c.rotate(p.r); c.fillStyle = p.col; c.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); c.restore(); }
+  R.conf = R.conf.filter(p => p.y < H2 + 40);
+  /* Name über der Box */
+  if (R.out < 0) {
+    R.txt.style.top = Math.max(24, base - S0 * 1.25 - R.txt.offsetHeight) + 'px';
+    if (t > 3.05 && R.txt.style.opacity !== '1') R.txt.style.opacity = 1;
+    if (t > 3.6 && R.back.style.opacity !== '1') { R.back.style.opacity = 1; R.back.style.pointerEvents = 'auto'; R.back.focus({ preventScroll: true }); }
+  }
+  if (R.out >= .6) { R.el.remove(); REV = null; BOX.open = false; const B = letters.box; if (B && B.grp) setBoxOpen(B, 0); setView('lobby'); return; }
+  requestAnimationFrame(revealFrame);
+}
+/* die Box flach gezeichnet, im Stil der Buchstaben: weiss mit schwarzer Kontur, pinke Masche */
+function drawRevealBox(c, s, open){
+  const w = s, h = s * .62, dx = s * .26, dy = -s * .17, lh = s * .17, ov = s * .05, x0 = -w / 2, x1 = w / 2, yT = -h, lw = Math.max(2, s * .012);
+  c.lineJoin = 'round'; c.lineWidth = lw; c.strokeStyle = '#000';
+  const poly = (pts, fill) => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fillStyle = fill; c.fill(); c.stroke(); };
+  /* Kiste: Seite, Front, innen (sichtbar wenn offen) */
+  poly([[x1, yT], [x1 + dx, yT + dy], [x1 + dx, dy], [x1, 0]], '#fff');
+  poly([[x0, yT], [x1, yT], [x1, 0], [x0, 0]], '#fff');
+  if (open > 0) poly([[x0, yT], [x1, yT], [x1 + dx, yT + dy], [x0 + dx, yT + dy]], '#ffd3ea');
+  /* Deckel: fliegt hoch, kippt nach hinten links und fällt neben die Kiste */
+  const lift = Math.sin(open * Math.PI) * s * .55 + open * s * .1, sideX = -open * s * .95, rot = -open * .55;
+  c.save(); c.translate(x0 - ov + sideX * 1, yT + (open > 0 ? -lift + open * (h + lh) * .55 : 0)); c.rotate(rot);
+  const L0 = 0, L1 = w + ov * 2;
+  poly([[L1, -lh], [L1 + dx, -lh + dy], [L1 + dx, dy], [L1, 0]], '#fff');
+  poly([[L0, -lh], [L1, -lh], [L1, 0], [L0, 0]], '#fff');
+  poly([[L0, -lh], [L1, -lh], [L1 + dx, -lh + dy], [L0 + dx, -lh + dy]], '#fff');
+  /* Masche oben auf dem Deckel */
+  const bx = (L0 + L1 + dx) / 2, by = -lh + dy / 2;
+  c.fillStyle = '#ff4fa8';
+  for (const sd of [-1, 1]) { c.beginPath(); c.ellipse(bx + sd * s * .13, by - s * .1, s * .14, s * .085, sd * -.5, 0, 7); c.fill(); c.stroke();
+    c.beginPath(); c.ellipse(bx + sd * s * .13, by - s * .1, s * .06, s * .03, sd * -.5, 0, 7); c.fillStyle = '#fff'; c.fill(); c.stroke(); c.fillStyle = '#ff4fa8';
+    poly([[bx + sd * s * .02, by], [bx + sd * s * .1, by + s * .1], [bx + sd * s * .16, by + s * .07], [bx + sd * s * .05, by - s * .01]], '#ff4fa8'); }
+  c.beginPath(); c.ellipse(bx, by - s * .05, s * .045, s * .04, 0, 0, 7); c.fillStyle = '#ff4fa8'; c.fill(); c.stroke();
+  c.restore();
 }
 function boxNote(h, t){ $('boxNoteT').textContent = h; $('boxNoteD').textContent = t; if (!$('boxNote').open) { faqAt = performance.now(); $('boxNote').showModal(); } }
 
