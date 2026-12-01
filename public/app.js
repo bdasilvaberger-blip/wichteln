@@ -2047,8 +2047,12 @@ function left(){
 }
 /* Countdown oben in der Blase, bis auf die Sekunde */
 function tickCd(){
-  const el = $('cd'), l = left(), show = isOpen() && !!l && (view === 'pick' || view === 'lobby');
-  el.hidden = !show; if (show && el.dataset.t !== l) { el.dataset.t = l; el.innerHTML = `Registration closes in <b>${l}</b>`; }
+  const el = $('cd'), l = left(), here = view === 'pick' || view === 'lobby', open = isOpen();
+  /* nach dem Anmeldeschluss steht hier der Hinweis, was jetzt zu tun ist */
+  const msg = open ? null : view === 'pick' ? 'Registration is closed. Already in? Tap your figure.' : S.draws[S.me] != null ? "You've opened your box. Tap it to see again." : 'Registration is closed. Tap the box to see who you are gifting.';
+  const show = here && (open ? !!l : true), key = open ? l : msg;
+  el.hidden = !show; el.classList.toggle('msg', !open);
+  if (show && el.dataset.t !== key) { el.dataset.t = key; if (open) el.innerHTML = `Registration closes in <b>${l}</b>`; else el.textContent = msg; }
 }
 setInterval(tickCd, 250);
 let wasOpen = true, busy = false;
@@ -2075,14 +2079,14 @@ function setView(v, quiet){
   $('info').hidden = v !== 'pick' && v !== 'lobby';
   $('drawBtn').hidden = v !== 'lobby' || open;
   $('acts').hidden = v !== 'lobby';
-  if (v === 'pick') say(!open ? 'Registration is closed. Already in? Tap your figure.' : sel == null ? 'Choose your avatar. Tap a black figure.' + cd : DOTS + "Nice pick. Let's give it your name");
+  if (v === 'pick') say(!open ? '' : sel == null ? 'Choose your avatar. Tap a black figure.' + cd : DOTS + "Nice pick. Let's give it your name");
   if (v === 'name') { $('nameForm').hidden = false; $('pinBox').hidden = true; $('nameStage').classList.remove('pin'); say('Enter your real name.'); clearTimeout(noticeT); noticeT = setTimeout(() => { if (view === 'name' && !$('nameForm').hidden && !$('notice').open) $('notice').showModal(); }, RM ? 0 : 750); }
   if (v === 'code') { say('Enter your code.'); setTimeout(() => $('codeIn').focus(), RM ? 0 : 700); }
   if (v === 'lobby') {
     const mine = S.draws[S.me];
     $('drawBtn').textContent = mine != null ? 'See my draw' : 'Draw';
     if (open) say("You're in. The draw opens on December 1st at 12:00. You can play with your avatar in the meantime.");
-    else say(mine != null ? "You've opened your box. Tap it to see again, or play with your avatar." : 'Registration is closed. Tap the box to see who you are gifting.');
+    else say('You can keep playing with your avatar.');
   }
   if (v === 'result') say('Psst. Keep it to yourself.');
   tickCd();
