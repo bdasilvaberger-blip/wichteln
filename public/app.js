@@ -1202,23 +1202,23 @@ function drawRevealBox(c, s, open, lift = 0, rot = 0){
   rect(-L, Y(-zf, lt), L, Y(zf, lt), '#fff');
   rect(-L, Y(zf, lt), L, Y(zf, lt - lh), '#fff');
   c.lineWidth = lw * 1.6; c.beginPath(); c.moveTo(-L, Y(zf, lt - lh)); c.lineTo(L, Y(zf, lt - lh)); c.stroke(); c.lineWidth = lw;
-  const R = bw * .17, pink = '#ff4fa8';
-  const quad = (pts) => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fillStyle = pink; c.fill(); c.stroke(); };
-  for (const sd of [1, -1]) {
-    /* Band über den Deckel nach vorne, dann vorne herunter */
-    const ax = sd * R * .25, bx = sd * R * 1.15, hw = R * .21;
-    quad([[ax - hw, Y(0, lt)], [ax + hw, Y(0, lt)], [bx + hw, Y(zf, lt)], [bx - hw, Y(zf, lt)]]);
-    c.save(); c.translate(bx, Y(zf, lt)); c.rotate(sd * .12); quad([[-hw, 0], [hw, 0], [hw, lh * 1.25 * HZ], [-hw, lh * 1.25 * HZ]]); c.restore();
-  }
-  for (const sd of [1, -1]) {
-    /* Schlaufen: pinke Ringe mit Kontur */
-    const x = sd * R * 1.02, y = Y(-R * .15, lt + R * .62), rx = R, ry = R * .74, tube = R * .26;
-    c.save(); c.translate(x, y); c.rotate(sd * .38);
-    c.beginPath(); c.ellipse(0, 0, rx + tube, ry + tube, 0, 0, 7); c.ellipse(0, 0, Math.max(1, rx - tube), Math.max(1, ry - tube), 0, 0, 7, true); c.fillStyle = pink; c.fill('evenodd'); c.stroke();
-    c.beginPath(); c.ellipse(0, 0, Math.max(1, rx - tube), Math.max(1, ry - tube), 0, 0, 7); c.stroke();
+  /* Masche wie auf dem Platz, nach Vorlage gemessen: Deckelbreite = 440 Einheiten, Ursprung oben links auf dem Deckel */
+  const k = (L * 2) / 440, ox = -L, oy = Y(-zf, lt), P = (x, y) => [ox + x * k, oy + y * k], pink = '#ee5aa8';
+  const shape = (pts) => { c.beginPath(); pts.forEach((q, i) => { const [x, y] = P(...q); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.closePath(); c.fillStyle = pink; c.fill(); c.stroke(); };
+  for (const sd of [-1, 1]) {
+    /* Masse für die linke Seite; rechts gespiegelt */
+    const X = x => sd < 0 ? x : 440 - x, rot = -sd * .45;
+    /* Enden über dem Deckelrand */
+    c.save(); const [tx, ty] = P(X(144), 188); c.translate(tx, ty); c.rotate(sd * .1); c.fillStyle = pink; c.fillRect(-15 * k, -31 * k, 30 * k, 62 * k); c.strokeRect(-15 * k, -31 * k, 30 * k, 62 * k); c.restore();
+    /* Band von der Mitte schräg nach aussen unten */
+    shape([[X(196), 92], [X(212), 102], [X(158), 164], [X(140), 157]]);
+    /* Schlaufe: dicker Ring, schräg nach aussen oben, ragt über den Deckel */
+    const [cx, cy] = P(X(160), 60);
+    c.save(); c.translate(cx, cy); c.rotate(rot);
+    c.beginPath(); c.ellipse(0, 0, 65 * k, 53 * k, 0, 0, 7); c.fillStyle = pink; c.fill(); c.stroke();
+    c.beginPath(); c.ellipse(-5 * k, -1 * k, 38 * k, 26 * k, 0, 0, 7); c.fillStyle = '#fff'; c.fill(); c.stroke();
     c.restore();
   }
-  c.save(); c.translate(0, Y(0, lt + R * .5)); c.rotate(.08); c.fillStyle = pink; c.fillRect(-R * .31, -R * .3, R * .62, R * .6); c.strokeRect(-R * .31, -R * .3, R * .62, R * .6); c.restore();
   c.restore();
 }
 function boxNote(h, t){ $('boxNoteT').textContent = h; $('boxNoteD').textContent = t; if (!$('boxNote').open) { faqAt = performance.now(); $('boxNote').showModal(); } }
