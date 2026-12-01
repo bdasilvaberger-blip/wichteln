@@ -1156,17 +1156,20 @@ function revealFrame(now){
   if (full) c.fillRect(0, 0, W2, H2); else for (const [i, j, th] of R.cells) if (win > th) c.fillRect(i * R.cell, j * R.cell, R.cell + .5, R.cell + .5);
   /* Box: erst wenn alles schwarz ist; beim Zurückgehen verschwindet sie mit dem Wipe */
   /* Box kleiner; Name und Box zusammen in der Bildschirmmitte */
-  const S0 = Math.min(W2 * (W2 < 600 ? .34 : .2), H2 * .22), th = R.txt.offsetHeight, gap = S0 * .35, boxH = S0 * 1.3;
-  const top0 = Math.max(16, (H2 - (th + gap + boxH)) / 2), base = top0 + th + gap + boxH;
-  /* die Seitenfläche ragt nach rechts, der offene Deckel liegt links: beides ausgleichen */
-  const openK = ez(cl((t - 2.65) / .55)), cx = W2 / 2 + openK * S0 * .45;
+  /* Explosion: Box unten, Deckel fliegt ganz nach oben, der Name erscheint dazwischen */
+  const S0 = Math.min(W2 * (W2 < 600 ? .4 : .2), H2 * .2), th = R.txt.offsetHeight, cx = W2 / 2;
+  const base = H2 - Math.max(96, H2 * .13), bd0 = S0 * .62, bh0 = S0 * .78, lh0 = bh0 * .17;
+  const lidY0 = base - bd0 / 2 * C - (bh0 - lh0 / 2) * HZ, lidY1 = Math.max(20, H2 * .05) + S0 * .42;
+  const boxTop = base - bd0 * C - (bh0 - lh0) * HZ, lidBot = lidY1 + S0 * .3, top0 = (lidBot + boxTop) / 2 - th / 2;
   const pop = R.out >= 0 ? 1 : ez(cl((t - WIPE - .05) / .35));
   if (pop > 0 && (R.out < 0 || win > .5)) {
     const shake = t < 1.3 ? 0 : t < 1.75 ? Math.sin((t - 1.3) * 48) * .07 * Math.sin((t - 1.3) / .45 * Math.PI) : t < 2.05 ? 0 : t < 2.6 ? Math.sin((t - 2.05) * 55) * .09 * Math.sin((t - 2.05) / .55 * Math.PI) : 0;
-    const open = ez(cl((t - 2.65) / .55));
-    if (t >= 2.65 && !R.burst) { R.burst = true; for (let k = 0; k < 110; k++) { const a = -Math.PI / 2 + (Math.random() - .5) * 1.9, v = S0 * (1.4 + Math.random() * 2.2);
-      R.conf.push({ x: cx + (Math.random() - .5) * S0 * .6, y: base - S0 * .55, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: Math.random() * 6, vr: (Math.random() - .5) * 14, w: 5 + Math.random() * 6, h: 3 + Math.random() * 4, col: Math.random() < .6 ? '#ff4fa8' : '#fff' }); } }
-    c.save(); c.translate(cx, base); c.rotate(shake); c.scale(pop, pop); drawRevealBox(c, S0, open); c.restore();
+    const open = cl((t - 2.65) / .75);
+    if (t >= 2.65 && !R.burst) { R.burst = true; for (let k = 0; k < 160; k++) { const a = -Math.PI / 2 + (Math.random() - .5) * 2.2, v = S0 * (2 + Math.random() * 3.4);
+      R.conf.push({ x: cx + (Math.random() - .5) * S0 * .6, y: boxTop, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: Math.random() * 6, vr: (Math.random() - .5) * 14, w: 5 + Math.random() * 6, h: 3 + Math.random() * 4, col: Math.random() < .6 ? '#ff4fa8' : '#fff' }); } }
+    /* Deckel: schiesst hoch, dreht sich einmal und bleibt oben stehen (leicht nachfedernd) */
+    const k = open, back = k <= 0 ? 0 : 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2), lift = (lidY0 - lidY1) * back, rot = ez(k) * (Math.PI * 2 - .1);
+    c.save(); c.translate(cx, base); c.rotate(shake); c.scale(pop, pop); drawRevealBox(c, S0, open > 0 ? 1 : 0, lift / Math.max(pop, .01), rot); c.restore();
   }
   /* Konfetti */
   for (const p of R.conf) { p.vy += S0 * 3.2 * dt; p.vx *= 1 - dt * .8; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt;
@@ -1182,7 +1185,7 @@ function revealFrame(now){
   requestAnimationFrame(revealFrame);
 }
 /* dieselbe Box wie auf dem Platz: gleiche Masse, gleiche Kamera (von vorne oben), Ursprung an der vorderen Unterkante */
-function drawRevealBox(c, s, open){
+function drawRevealBox(c, s, open, lift = 0, rot = 0){
   const bw = s, bd = bw * .62, bh = bw * .78, lh = bh * .17, ov = bw * .075, bodyH = bh - lh * .6, lw = Math.max(1.6, s * .013);
   const Y = (dep, up) => (dep - bd / 2) * C - up * HZ;
   c.lineJoin = 'round'; c.lineCap = 'round'; c.lineWidth = lw; c.strokeStyle = '#000';
@@ -1193,8 +1196,8 @@ function drawRevealBox(c, s, open){
   rect(-bw / 2, Y(bd / 2, bodyH), bw / 2, Y(bd / 2, 0), '#fff');
   c.fillStyle = '#000'; c.font = `500 ${Math.round(bw * .176)}px Jost, Futura, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Draw!', 0, Y(bd / 2, bodyH * .44));
   /* Deckel mit Masche: fliegt hoch, kippt und landet links neben der Kiste */
-  const lift = Math.sin(open * Math.PI) * bw * .55, sideX = -open * bw * .95;
-  c.save(); c.translate(sideX, -lift + open * (bh - lh) * HZ * .9); c.rotate(-open * .35);
+  const lcy = Y(0, bh - lh / 2);
+  c.save(); c.translate(0, lcy - lift); c.rotate(rot); c.translate(0, -lcy);
   const L = bw / 2 + ov, zf = bd / 2 + ov, lt = bh;
   rect(-L, Y(-zf, lt), L, Y(zf, lt), '#fff');
   rect(-L, Y(zf, lt), L, Y(zf, lt - lh), '#fff');
