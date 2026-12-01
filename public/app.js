@@ -1128,7 +1128,7 @@ function reveal(target){
   const txt = document.createElement('div');
   txt.style.cssText = 'position:absolute;left:0;right:0;text-align:center;color:#fff;font-family:Jost,Futura,sans-serif;opacity:0;transition:opacity .5s;pointer-events:none;padding:0 20px';
   const small = document.createElement('div'); small.textContent = 'Your gift goes to'; small.style.cssText = 'font-weight:400;font-size:clamp(17px,2.4vw,24px);margin-bottom:6px';
-  const big = document.createElement('div'); big.textContent = name; big.style.cssText = 'font-weight:500;font-size:clamp(40px,8vw,84px);line-height:1.05;color:#ff4fa8;overflow-wrap:anywhere';
+  const big = document.createElement('div'); big.textContent = name; big.style.cssText = 'font-weight:500;font-size:clamp(56px,13vw,140px);line-height:1;color:#ff4fa8;overflow-wrap:anywhere';
   const hush = document.createElement('div'); hush.textContent = 'Psst. Keep it to yourself.'; hush.style.cssText = 'font-size:15px;margin-top:12px;opacity:.75';
   txt.append(small, big, hush);
   const back = document.createElement('button'); back.type = 'button'; back.textContent = 'Back';
@@ -1155,7 +1155,11 @@ function revealFrame(now){
   c.fillStyle = '#000';
   if (full) c.fillRect(0, 0, W2, H2); else for (const [i, j, th] of R.cells) if (win > th) c.fillRect(i * R.cell, j * R.cell, R.cell + .5, R.cell + .5);
   /* Box: erst wenn alles schwarz ist; beim Zurückgehen verschwindet sie mit dem Wipe */
-  const S0 = Math.min(W2, H2 * .9) * (W2 < 600 ? .5 : .32), cx = W2 / 2, base = H2 * .72;
+  /* Box kleiner; Name und Box zusammen in der Bildschirmmitte */
+  const S0 = Math.min(W2 * (W2 < 600 ? .3 : .22), H2 * .24), th = R.txt.offsetHeight, gap = S0 * .55, boxH = S0 * 1.02;
+  const top0 = Math.max(16, (H2 - (th + gap + boxH)) / 2), base = top0 + th + gap + boxH;
+  /* die Seitenfläche ragt nach rechts, der offene Deckel liegt links: beides ausgleichen */
+  const openK = ez(cl((t - 2.65) / .55)), cx = W2 / 2 - S0 * .13 + openK * S0 * .34;
   const pop = R.out >= 0 ? 1 : ez(cl((t - WIPE - .05) / .35));
   if (pop > 0 && (R.out < 0 || win > .5)) {
     const shake = t < 1.3 ? 0 : t < 1.75 ? Math.sin((t - 1.3) * 48) * .07 * Math.sin((t - 1.3) / .45 * Math.PI) : t < 2.05 ? 0 : t < 2.6 ? Math.sin((t - 2.05) * 55) * .09 * Math.sin((t - 2.05) / .55 * Math.PI) : 0;
@@ -1170,7 +1174,7 @@ function revealFrame(now){
   R.conf = R.conf.filter(p => p.y < H2 + 40);
   /* Name über der Box */
   if (R.out < 0) {
-    R.txt.style.top = Math.max(24, base - S0 * 1.25 - R.txt.offsetHeight) + 'px';
+    R.txt.style.top = top0 + 'px';
     if (t > 3.05 && R.txt.style.opacity !== '1') R.txt.style.opacity = 1;
     if (t > 3.6 && R.back.style.opacity !== '1') { R.back.style.opacity = 1; R.back.style.pointerEvents = 'auto'; R.back.focus({ preventScroll: true }); }
   }
@@ -1187,7 +1191,7 @@ function drawRevealBox(c, s, open){
   poly([[x0, yT], [x1, yT], [x1, 0], [x0, 0]], '#fff');
   if (open > 0) poly([[x0, yT], [x1, yT], [x1 + dx, yT + dy], [x0 + dx, yT + dy]], '#ffd3ea');
   /* Deckel: fliegt hoch, kippt nach hinten links und fällt neben die Kiste */
-  const lift = Math.sin(open * Math.PI) * s * .55 + open * s * .1, sideX = -open * s * .95, rot = -open * .55;
+  const lift = Math.sin(open * Math.PI) * s * .55 + open * s * .1, sideX = -open * s * .75, rot = -open * .55;
   c.save(); c.translate(x0 - ov + sideX * 1, yT + (open > 0 ? -lift + open * (h + lh) * .55 : 0)); c.rotate(rot);
   const L0 = 0, L1 = w + ov * 2;
   poly([[L1, -lh], [L1 + dx, -lh + dy], [L1 + dx, dy], [L1, 0]], '#fff');
